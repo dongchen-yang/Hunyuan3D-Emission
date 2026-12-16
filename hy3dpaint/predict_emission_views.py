@@ -15,7 +15,7 @@ checkpoint trained with (train.py saves it in the run's `configs/`). The output 
     <out_dir>/manifest.json                              what was loaded and the seed of each shape
 
 in the camera order of the shape's `render_tex/` views. The sampling is the model's own
-`validation_step` (30 Euler-ancestral steps, no guidance, bf16 autocast). Each shape's noise is seeded
+`validation_step` (50 Euler-ancestral steps, no guidance, bf16 autocast). Each shape's noise is seeded
 from its uuid and the seed index, not from its place in the list. On one GPU type a rerun writes the
 same bytes; another GPU type gives slightly different ones. A 24 GB GPU is enough.
 
@@ -111,7 +111,7 @@ def expand_conv_in(model, config):
     return noise_in_channels
 
 
-def load_model(config_path, ckpt_path, snapshot=None, val_steps=30, device="cuda"):
+def load_model(config_path, ckpt_path, snapshot=None, val_steps=50, device="cuda"):
     """Build the model from its training config and load the checkpoint's whole state dict, failing on
     any missing or unexpected key (a half-loaded model looks like a badly trained one).
     Returns (model, info), info being what the manifest records."""
@@ -168,7 +168,7 @@ def sample_shape(model, batch, rng_seed):
     """One shape through the model's own `validation_step`, under the global seed `rng_seed`.
 
     The seed is global because the noise is drawn inside the model with no generator: the six
-    conditioning-latent `posterior.sample()` calls, the initial noise and the 30 ancestral steps.
+    conditioning-latent `posterior.sample()` calls, the initial noise and the ancestral steps.
     """
     import torch
 
@@ -215,7 +215,8 @@ def main():
                          "config's pretrained_model_name_or_path")
     ap.add_argument("--seeds", type=int, default=1, help="how many seeds per shape")
     ap.add_argument("--seed_base", type=int, default=0, help="first seed index")
-    ap.add_argument("--val_steps", type=int, default=30, help="sampling steps (training used 30)")
+    ap.add_argument("--val_steps", type=int, default=50,
+                    help="sampling steps (validation during training uses the config's val_num_inference_steps)")
     ap.add_argument("--limit", type=int, default=None, help="only the first N shapes")
     ap.add_argument("--device", default="cuda")
     args = ap.parse_args()
